@@ -22,14 +22,6 @@ jobs:
           source: "."
           target: "/home/ubuntu/app"
           overwrite: true
-          exclude: |
-            .github
-            node_modules
-            .git
-            .gitignore
-            .vscode
-            README.md
-            package-lock.json
 
       - name: Build and run Docker via SSH
         uses: appleboy/ssh-action@v1.0.3

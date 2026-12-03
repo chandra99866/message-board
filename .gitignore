@@ -44,3 +44,8 @@ Desktop.ini
 .idea/
 *.swp
 *.swo
+
+
+#data
+data/
+package-lock.json
