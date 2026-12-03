@@ -63,3 +63,6 @@ jobs:
             sudo ls -lah /home/ubuntu/data
 
             echo "Deployment completed!"
+
+
+            
