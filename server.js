@@ -50,7 +50,7 @@ app.use(
 
 // --- HTML Routes ---
 
-app.get('/', (req, res) => res.redirect('/send'));
+app.get('/', (req, res) => res.redirect('/display'));
 
 app.get('/send', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'send.html'));
