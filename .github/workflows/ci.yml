@@ -1,4 +1,3 @@
-
 name: Node.js CI/CD
 
 on:
@@ -6,6 +5,10 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -17,16 +20,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Copy files to Ubuntu server
+      - name: Copy files to server
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "."
+          source: "Dockerfile,package.json,package-lock.json,src,public"
           target: "/home/ubuntu/app"
           overwrite: true
-          exclude: ".git/**"
 
       - name: Build and deploy Docker container
         uses: appleboy/ssh-action@v1.0.3
@@ -35,25 +37,32 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /home/ubuntu/app
 
             echo "Building Docker image..."
             sudo docker build -t message-app .
 
-            echo "Stopping old container..."
+            echo "Replacing container..."
             sudo docker stop message-app || true
-
-            echo "Removing old container..."
             sudo docker rm message-app || true
-
-            echo "Starting new container..."
             sudo docker run -d \
               --name message-app \
               --restart unless-stopped \
               -p 3000:3000 \
               message-app
 
-            echo "Removing unused Docker images..."
-            sudo docker image prune -f
+            echo "Waiting for app to become healthy..."
+            for i in $(seq 1 15); do
+              if curl -fs http://localhost:3000/ > /dev/null; then
+                echo "Healthy"
+                sudo docker image prune -f
+                echo "Deployment completed successfully!"
+                exit 0
+              fi
+              sleep 2
+            done
 
-            echo "Deployment completed successfully!"
+            echo "Health check failed"
+            sudo docker logs message-app --tail 50
+            exit 1
