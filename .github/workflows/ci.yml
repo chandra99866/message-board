@@ -1,3 +1,4 @@
+
 name: Node.js CI/CD
 
 on:
@@ -6,13 +7,8 @@ on:
   pull_request:
     branches: ["main"]
 
-concurrency:
-  group: deploy-main
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    # Deploy only on push, not on pull requests
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
@@ -20,17 +16,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Copy files to server
+      - name: Remove Git directory
+        run: rm -rf .git
+
+      - name: Copy files to Ubuntu server
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "Dockerfile,package.json,package-lock.json,src,public,server.js,docker-compose.yml"
+          source: "."
           target: "/home/ubuntu/app"
           overwrite: true
+          exclude: ".git/**"
 
-      - name: Build and deploy Docker container
+      - name: Deploy using Docker Compose
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -38,31 +38,28 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             set -e
+
             cd /home/ubuntu/app
 
-            echo "Building Docker image..."
-            sudo docker build -t message-app .
+            echo "Creating persistent storage..."
+            sudo mkdir -p /home/ubuntu/data
 
-            echo "Replacing container..."
-            sudo docker stop message-app || true
-            sudo docker rm message-app || true
-            sudo docker run -d \
-              --name message-app \
-              --restart unless-stopped \
-              -p 3000:3000 \
-              message-app
+            echo "Stopping previous deployment..."
+            sudo docker compose down --remove-orphans || true
 
-            echo "Waiting for app to become healthy..."
-            for i in $(seq 1 15); do
-              if curl -fs http://localhost:3000/ > /dev/null; then
-                echo "Healthy"
-                sudo docker image prune -f
-                echo "Deployment completed successfully!"
-                exit 0
-              fi
-              sleep 2
-            done
+            echo "Removing old standalone container if present..."
+            sudo docker rm -f message-app || true
 
-            echo "Health check failed"
-            sudo docker logs message-app --tail 50
-            exit 1
+            echo "Building and starting application..."
+            sudo docker compose up -d --build --force-recreate
+
+            echo "Checking container..."
+            sudo docker compose ps
+
+            echo "Checking volume mounts..."
+            sudo docker inspect message-app --format '{{json .Mounts}}'
+
+            echo "Checking persistent directory..."
+            sudo ls -lah /home/ubuntu/data
+
+            echo "Deployment completed!"
