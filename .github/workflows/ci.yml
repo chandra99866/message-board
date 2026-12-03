@@ -1,19 +1,23 @@
+
 name: Node.js CI/CD
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
   deploy:
+    # Deploy only on push, not on pull requests
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Copy files directly to /home/ubuntu/app
+      - name: Copy files to Ubuntu server
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -22,8 +26,9 @@ jobs:
           source: "."
           target: "/home/ubuntu/app"
           overwrite: true
+          exclude: ".git/**"
 
-      - name: Build and run Docker via SSH
+      - name: Build and deploy Docker container
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -31,7 +36,24 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd /home/ubuntu/app
+
+            echo "Building Docker image..."
             sudo docker build -t message-app .
+
+            echo "Stopping old container..."
             sudo docker stop message-app || true
+
+            echo "Removing old container..."
             sudo docker rm message-app || true
-            sudo docker run -d --name message-app -p 3000:3000 message-app
+
+            echo "Starting new container..."
+            sudo docker run -d \
+              --name message-app \
+              --restart unless-stopped \
+              -p 3000:3000 \
+              message-app
+
+            echo "Removing unused Docker images..."
+            sudo docker image prune -f
+
+            echo "Deployment completed successfully!"
