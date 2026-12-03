@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Public Message Board</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --header-bg: rgba(241, 245, 249, 0.85);
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --btn-secondary: #ffffff;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --header-bg: rgba(11, 17, 32, 0.85);
+        --card: #1e293b;
+        --primary: #3b82f6;
+        --primary-hover: #60a5fa;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+        --btn-secondary: #1e293b;
+        --shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: max(2rem, env(safe-area-inset-bottom));
+    }
+
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--header-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: max(0.85rem, env(safe-area-inset-top)) 1rem 0.85rem;
+    }
+
+    .header-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    @media (min-width: 480px) {
+      h1 { font-size: 1.45rem; }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      background: var(--primary);
+      color: #ffffff;
+      text-decoration: none;
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover { background: var(--primary-hover); }
+
+    .container {
+      max-width: 640px;
+      margin: 1.25rem auto 0;
+      padding: 0 1rem;
+    }
+
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .msg-card {
+      background: var(--card);
+      padding: 1.1rem 1.2rem;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .msg-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.55rem;
+      gap: 0.35rem 0.75rem;
+    }
+
+    .msg-author {
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    .msg-time {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .msg-body {
+      margin: 0;
+      font-size: 0.98rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .status {
+      text-align: center;
+      color: var(--muted);
+      padding: 1.5rem 0;
+      font-size: 0.9rem;
+    }
+
+    #load-more-btn {
+      display: block;
+      width: 100%;
+      max-width: 240px;
+      min-height: 46px;
+      margin: 1.25rem auto 0;
+      padding: 0.7rem 1.2rem;
+      background: var(--btn-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="sticky-header">
+    <div class="header-inner">
+      <h1>Message Board</h1>
+      <a href="/send" class="btn">+ Send Message</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="feed" class="feed"></div>
+    <div id="empty-state" class="status hidden">No messages yet. Be the first to post!</div>
+    <button id="load-more-btn" class="hidden">Load Older Messages</button>
+    <div id="scroll-sentinel" class="status"></div>
+  </main>
+
+  <script>
+    const feed = document.getElementById('feed');
+    const emptyState = document.getElementById('empty-state');
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    const sentinel = document.getElementById('scroll-sentinel');
+
+    let oldestId = null;
+    let hasMore = true;
+    let isLoading = false;
+
+    function formatDateTime(isoString) {
+      const date = new Date(isoString);
+      return date.toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      });
+    }
+
+    function createMessageElement(msg) {
+      const card = document.createElement('article');
+      card.className = 'msg-card';
+
+      const header = document.createElement('div');
+      header.className = 'msg-header';
+
+      const author = document.createElement('span');
+      author.className = 'msg-author';
+      author.textContent = msg.username;
+
+      const time = document.createElement('time');
+      time.className = 'msg-time';
+      time.textContent = formatDateTime(msg.timestamp);
+
+      const body = document.createElement('p');
+      body.className = 'msg-body';
+      body.textContent = msg.text;
+
+      header.append(author, time);
+      card.append(header, body);
+      return card;
+    }
+
+    async function loadMessages() {
+      if (isLoading || !hasMore) return;
+      isLoading = true;
+      sentinel.textContent = 'Loading...';
+
+      const params = new URLSearchParams({ limit: 15 });
+      if (oldestId) params.set('before', oldestId);
+
+      try {
+        const res = await fetch(`/api/messages?${params}`);
+        const data = await res.json();
+
+        if (data.messages.length === 0 && !oldestId) {
+          emptyState.classList.remove('hidden');
+        } else {
+          data.messages.forEach((msg) => {
+            feed.appendChild(createMessageElement(msg));
+            oldestId = msg.id;
+          });
+        }
+
+        hasMore = data.hasMore;
+        if (hasMore) {
+          loadMoreBtn.classList.remove('hidden');
+          sentinel.textContent = '';
+        } else {
+          loadMoreBtn.classList.add('hidden');
+          sentinel.textContent = oldestId ? 'End of messages.' : '';
+        }
+      } catch (err) {
+        sentinel.textContent = 'Failed to load messages.';
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting) loadMessages();
+      }, { rootMargin: '120px' });
+
+      observer.observe(sentinel);
+      loadMoreBtn.addEventListener('click', loadMessages);
+      loadMessages();
+    });
+  </script>
+</body>
+</html>

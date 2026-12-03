@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Send a Message</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --input-bg: #ffffff;
+      --badge-bg: #eff6ff;
+      --badge-text: #1e40af;
+      --toast-ok-bg: #dcfce7;
+      --toast-ok-text: #166534;
+      --toast-err-bg: #fee2e2;
+      --toast-err-text: #991b1b;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #1e293b;
+        --primary: #3b82f6;
+        --primary-hover: #60a5fa;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+        --input-bg: #0f172a;
+        --badge-bg: rgba(59, 130, 246, 0.16);
+        --badge-text: #93c5fd;
+        --toast-ok-bg: rgba(34, 197, 94, 0.16);
+        --toast-ok-text: #86efac;
+        --toast-err-bg: rgba(239, 68, 68, 0.16);
+        --toast-err-text: #fca5a5;
+        --shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+    }
+
+    .card {
+      background: var(--card);
+      width: 100%;
+      max-width: 460px;
+      padding: 1.5rem;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    @media (min-width: 480px) {
+      .card { padding: 2rem; }
+    }
+
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.4rem;
+      line-height: 1.25;
+    }
+
+    p.subtitle {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .hidden { display: none !important; }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.45rem;
+      font-size: 0.9rem;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 0.8rem 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      border-radius: 10px;
+      font-size: 16px; /* Prevents mobile Safari auto-zoom */
+      margin-bottom: 1rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 120px;
+      line-height: 1.5;
+    }
+
+    button.primary-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 0.85rem 1rem;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+
+    button.primary-btn:hover { background: var(--primary-hover); }
+    button.primary-btn:active { transform: scale(0.99); }
+
+    .user-badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--badge-bg);
+      padding: 0.65rem 0.9rem;
+      border-radius: 10px;
+      margin-bottom: 1.25rem;
+      font-size: 0.9rem;
+      color: var(--badge-text);
+    }
+
+    .user-badge span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      padding: 0.35rem 0.5rem;
+      min-height: 36px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .nav-link {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 44px;
+      margin-top: 1rem;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    .nav-link:hover { color: var(--primary); }
+
+    .alert {
+      margin-top: 1rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .alert-ok {
+      background: var(--toast-ok-bg);
+      color: var(--toast-ok-text);
+    }
+
+    .alert-err {
+      background: var(--toast-err-bg);
+      color: var(--toast-err-text);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <!-- Step 1: Claim Unique Username -->
+    <section id="username-section" class="hidden">
+      <h1>Welcome</h1>
+      <p class="subtitle">Choose a unique name to start sending messages.</p>
+      <form id="username-form">
+        <label for="username-input">Your Name</label>
+        <input type="text" id="username-input" placeholder="e.g., Alex" maxlength="30" autocomplete="nickname" required />
+        <button type="submit" class="primary-btn">Continue</button>
+      </form>
+      <div id="username-error" class="alert alert-err hidden"></div>
+    </section>
+
+    <!-- Step 2: Message Submission Only -->
+    <section id="message-section" class="hidden">
+      <h1>Post a Message</h1>
+      <div class="user-badge">
+        <span>Posting as <strong id="display-username"></strong></span>
+        <button type="button" class="link-btn" id="change-user-btn">Change</button>
+      </div>
+      <form id="message-form">
+        <label for="message-input">Message</label>
+        <textarea id="message-input" placeholder="Write something for the board..." maxlength="1000" required></textarea>
+        <button type="submit" class="primary-btn">Send Message</button>
+      </form>
+      <div id="toast" class="alert alert-ok hidden">Message saved to board!</div>
+      <div id="message-error" class="alert alert-err hidden"></div>
+    </section>
+
+    <a href="/display" class="nav-link">View Public Message Board &rarr;</a>
+  </main>
+
+  <script>
+    const usernameSection = document.getElementById('username-section');
+    const messageSection = document.getElementById('message-section');
+    const displayUsername = document.getElementById('display-username');
+    const usernameError = document.getElementById('username-error');
+    const messageError = document.getElementById('message-error');
+    const toast = document.getElementById('toast');
+
+    async function checkSession() {
+      const res = await fetch('/api/session');
+      const data = await res.json();
+      if (data.username) {
+        displayUsername.textContent = data.username;
+        usernameSection.classList.add('hidden');
+        messageSection.classList.remove('hidden');
+      } else {
+        messageSection.classList.add('hidden');
+        usernameSection.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('username-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      usernameError.classList.add('hidden');
+      const username = document.getElementById('username-input').value;
+
+      const res = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        checkSession();
+      } else {
+        usernameError.textContent = data.error || 'Unable to set username.';
+        usernameError.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('change-user-btn').addEventListener('click', async () => {
+      await fetch('/api/session', { method: 'DELETE' });
+      usernameError.classList.add('hidden');
+      document.getElementById('username-input').value = '';
+      messageSection.classList.add('hidden');
+      usernameSection.classList.remove('hidden');
+      document.getElementById('username-input').focus();
+    });
+
+    document.getElementById('message-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      messageError.classList.add('hidden');
+      const input = document.getElementById('message-input');
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input.value })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        input.value = '';
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2500);
+      } else {
+        messageError.textContent = data.error || 'Failed to send message.';
+        messageError.classList.remove('hidden');
+      }
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
